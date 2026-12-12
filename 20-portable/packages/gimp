@@ -1,5 +1,6 @@
 DEFVER=1
 ARCHS_SUPPORTED="amd64 arm64"
+CODENAMES_SUPPORTED="noble resolute trixie forky sid"
 BASE_URL="https://download.gimp.org/gimp/v3.2/linux/"
 if [ "${ACTION}" != prettylist ]; then
     case "${HOST_ARCH}" in
@@ -21,12 +22,12 @@ if [ "${ACTION}" != prettylist ]; then
             mv "${WORK_DIR}/squashfs-root" "${BUILD_DIR}/opt/gimp"
             rm -rf "${WORK_DIR}"
             ln -s /opt/gimp/AppRun "${BUILD_DIR}/usr/local/bin/gimp"
-            ICON_SRC=$(find "${BUILD_DIR}/opt/gimp" -maxdepth 4 -name "gimp.png" | head -n 1)
+            ICON_SRC=$(find "${BUILD_DIR}/opt/gimp" -maxdepth 1 -name "org.gimp.GIMP*.png" | head -n 1)
             [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
             cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.gimp.GIMP.desktop"
 [Desktop Entry]
-Name=GNU Image Manipulation Program
-GenericName=Image Editor
+Name=GIMP
+GenericName=GNU Image Manipulation Program
 Exec=/opt/gimp/AppRun %U
 Icon=${ICON_PATH:-gimp}
 Type=Application

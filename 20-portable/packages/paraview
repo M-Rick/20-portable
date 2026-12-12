@@ -4,8 +4,9 @@ get_website "https://www.paraview.org/download/"
 if [ "${ACTION}" != prettylist ]; then
     # Upstream ships Linux as an MPI x86_64 tarball only (no deb, no AppImage).
     RELATIVE_URL=$(grep -oE '/files/v[0-9.]+/ParaView-[0-9.]+-MPI-Linux-Python[0-9.]+-x86_64\.tar\.gz' "${CACHE_FILE}" | head -n 1)
-    if [ -z "${RELATIVE_URL}" ]; then
-        fancy_message fatal "Could not find the ParaView Linux tarball on the download page. Please report."
+    if [ -s "${CACHE_FILE}" ] && [ -z "${RELATIVE_URL}" ]; then
+        fancy_message error "Could not find the ParaView Linux tarball on the download page. Please report."
+        return 1
     fi
     URL="https://www.paraview.org${RELATIVE_URL}"
     VERSION_PUBLISHED=$(echo "${URL}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)

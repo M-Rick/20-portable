@@ -20,7 +20,7 @@ if [ "${ACTION}" != prettylist ]; then
             mv "${WORK_DIR}/squashfs-root" "${BUILD_DIR}/opt/audacity"
             rm -rf "${WORK_DIR}"
             ln -s /opt/audacity/AppRun "${BUILD_DIR}/usr/local/bin/audacity"
-            ICON_SRC=$(find "${BUILD_DIR}/opt/audacity" -maxdepth 4 -name "*audacity*.svg" | head -n 1)
+            ICON_SRC=$(find "${BUILD_DIR}/opt/audacity" -maxdepth 1 -name ".DirIcon" | head -n 1)
             [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
             cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.audacityteam.Audacity.desktop"
 [Desktop Entry]
