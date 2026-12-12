@@ -1,5 +1,8 @@
 DEFVER=1
 ARCHS_SUPPORTED="amd64 arm64"
+# L'installeur officiel exige glibc >= 2.38 pour calibre >= 9.20
+# (setup/linux-installer.sh) : jammy (glibc 2.35) est exclu.
+CODENAMES_SUPPORTED="noble resolute trixie forky sid"
 DIST_URL="https://calibre-ebook.com/dist/linux-"
 if [ "${ACTION}" != prettylist ]; then
     case "${HOST_ARCH}" in
@@ -11,7 +14,7 @@ if [ "${ACTION}" != prettylist ]; then
     # peut pas la verifier, erreur (60) sur toute machine. On suit la
     # redirection publique dist/ (le dl_url de leur propre installeur sans
     # version), qui pointe vers le tarball de la derniere version.
-    TAR_URL=$(curl -fsSI -o /dev/null -w '%{url_effective}' "${DIST_URL}${CAL_ARCH}")
+    TAR_URL=$(curl -fsSIL -o /dev/null -w '%{url_effective}' "${DIST_URL}${CAL_ARCH}")
     VERSION_PUBLISHED=$(echo "${TAR_URL}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)
     DEB_FILE="/tmp/calibre_${VERSION_PUBLISHED}-1_${HOST_ARCH}.deb"
     if [ "${ACTION}" = install ] || [ "${ACTION}" = reinstall ] || [ "${ACTION}" = upgrade ]; then
