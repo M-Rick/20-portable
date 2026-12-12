@@ -21,6 +21,7 @@ if [ "${ACTION}" != prettylist ]; then
             rm -rf "${WORK_DIR}"
             ln -s /opt/freecad/AppRun "${BUILD_DIR}/usr/local/bin/freecad"
             ICON_SRC=$(find "${BUILD_DIR}/opt/freecad" -maxdepth 3 -name "*freecad*.svg" | head -n 1)
+            [ -z "${ICON_SRC}" ] && ICON_SRC=$(find "${BUILD_DIR}/opt/freecad" -maxdepth 1 -name ".DirIcon" | head -n 1)
             [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
             cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.freecad.FreeCAD.desktop"
 [Desktop Entry]

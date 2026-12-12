@@ -17,6 +17,7 @@ if [ "${ACTION}" != prettylist ]; then
             rm -rf "${WORK_DIR}"
             ln -s /opt/darktable/AppRun "${BUILD_DIR}/usr/local/bin/darktable"
             ICON_SRC=$(find "${BUILD_DIR}/opt/darktable" -maxdepth 4 -name "*darktable*.svg" | head -n 1)
+            [ -z "${ICON_SRC}" ] && ICON_SRC=$(find "${BUILD_DIR}/opt/darktable" -maxdepth 1 -name ".DirIcon" | head -n 1)
             [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
             cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.darktable.darktable.desktop"
 [Desktop Entry]
