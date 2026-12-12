@@ -1,0 +1,53 @@
+DEFVER=1
+ARCHS_SUPPORTED="amd64 arm64"
+BASE_URL="https://download.gimp.org/gimp/v3.2/linux/"
+if [ "${ACTION}" != prettylist ]; then
+    case "${HOST_ARCH}" in
+        amd64) ARCH_SUFFIX="x86_64" ;;
+        arm64) ARCH_SUFFIX="aarch64" ;;
+    esac
+    APPIMAGE_FILE=$(curl -fsSL "${BASE_URL}" | grep -oP "GIMP-3\.[0-9]+\.[0-9]+-${ARCH_SUFFIX}\.AppImage" | sort -V | tail -n 1)
+    VERSION_PUBLISHED=$(echo "${APPIMAGE_FILE}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)
+    APPIMAGE_URL="${BASE_URL}${APPIMAGE_FILE}"
+    DEB_FILE="/tmp/gimp_${VERSION_PUBLISHED}-1_${HOST_ARCH}.deb"
+    if [ "${ACTION}" = install ] || [ "${ACTION}" = reinstall ] || [ "${ACTION}" = upgrade ]; then
+        if [ ! -f "${DEB_FILE}" ] || ! dpkg-deb -c "${DEB_FILE}" 2>/dev/null | grep -q "usr/share/applications/"; then
+            BUILD_DIR=$(mktemp -d)
+            WORK_DIR=$(mktemp -d)
+            mkdir -p "${BUILD_DIR}/DEBIAN" "${BUILD_DIR}/opt" "${BUILD_DIR}/usr/local/bin" "${BUILD_DIR}/usr/share/applications"
+            curl -fL "${APPIMAGE_URL}" -o "${WORK_DIR}/gimp.appimage"
+            chmod 755 "${WORK_DIR}/gimp.appimage"
+            (cd "${WORK_DIR}" && ./gimp.appimage --appimage-extract >/dev/null)
+            mv "${WORK_DIR}/squashfs-root" "${BUILD_DIR}/opt/gimp"
+            rm -rf "${WORK_DIR}"
+            ln -s /opt/gimp/AppRun "${BUILD_DIR}/usr/local/bin/gimp"
+            ICON_SRC=$(find "${BUILD_DIR}/opt/gimp" -maxdepth 4 -name "gimp.png" | head -n 1)
+            [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
+            cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.gimp.GIMP.desktop"
+[Desktop Entry]
+Name=GNU Image Manipulation Program
+GenericName=Image Editor
+Exec=/opt/gimp/AppRun %U
+Icon=${ICON_PATH:-gimp}
+Type=Application
+Categories=Graphics;2DGraphics;RasterGraphics;
+EOF
+            cat <<EOF > "${BUILD_DIR}/DEBIAN/control"
+Package: gimp
+Version: ${VERSION_PUBLISHED}-1
+Section: graphics
+Priority: optional
+Architecture: ${HOST_ARCH}
+Maintainer: M-Rick <m-rick@users.noreply.github.com>
+Description: GNU Image Manipulation Program (Official GIMP 3 AppImage extracted to /opt)
+EOF
+            find "${BUILD_DIR}" -type d -exec chmod 755 {} +
+            dpkg-deb --build "${BUILD_DIR}" "${DEB_FILE}" >/dev/null
+            rm -rf "${BUILD_DIR}"
+        fi
+    fi
+    URL="file://${DEB_FILE}"
+fi
+PRETTY_NAME="GIMP 3"
+WEBSITE="https://www.gimp.org"
+SUMMARY="GNU Image Manipulation Program (Official GIMP 3 AppImage)"

@@ -1,0 +1,51 @@
+DEFVER=1
+ARCHS_SUPPORTED="amd64"
+get_website "https://www.paraview.org/download/"
+if [ "${ACTION}" != prettylist ]; then
+    # Upstream ships Linux as an MPI x86_64 tarball only (no deb, no AppImage).
+    RELATIVE_URL=$(grep -oE '/files/v[0-9.]+/ParaView-[0-9.]+-MPI-Linux-Python[0-9.]+-x86_64\.tar\.gz' "${CACHE_FILE}" | head -n 1)
+    if [ -z "${RELATIVE_URL}" ]; then
+        fancy_message fatal "Could not find the ParaView Linux tarball on the download page. Please report."
+    fi
+    URL="https://www.paraview.org${RELATIVE_URL}"
+    VERSION_PUBLISHED=$(echo "${URL}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)
+    DEB_FILE="/tmp/paraview_${VERSION_PUBLISHED}-1_amd64.deb"
+    if [ "${ACTION}" = install ] || [ "${ACTION}" = reinstall ] || [ "${ACTION}" = upgrade ]; then
+        if [ ! -f "${DEB_FILE}" ] || ! dpkg-deb -c "${DEB_FILE}" 2>/dev/null | grep -q "usr/share/applications/"; then
+            BUILD_DIR=$(mktemp -d)
+            WORK_DIR=$(mktemp -d)
+            mkdir -p "${BUILD_DIR}/DEBIAN" "${BUILD_DIR}/opt/paraview" "${BUILD_DIR}/usr/local/bin" "${BUILD_DIR}/usr/share/applications"
+            curl -fL "${URL}" -o "${WORK_DIR}/paraview.tar.gz"
+            tar -xzf "${WORK_DIR}/paraview.tar.gz" -C "${BUILD_DIR}/opt/paraview" --strip-components=1
+            rm -rf "${WORK_DIR}"
+            ln -s /opt/paraview/bin/paraview "${BUILD_DIR}/usr/local/bin/paraview"
+            ICON_SRC=$(find "${BUILD_DIR}/opt/paraview" \( -name "paraview*.png" -o -name "paraview*.svg" \) | head -n 1)
+            [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
+            cat <<EOF > "${BUILD_DIR}/usr/share/applications/paraview.desktop"
+[Desktop Entry]
+Name=ParaView
+Comment=Open-source scientific visualization and analysis application
+Exec=/opt/paraview/bin/paraview %F
+Icon=${ICON_PATH:-paraview}
+Type=Application
+Categories=Science;Graphics;
+EOF
+            cat <<EOF > "${BUILD_DIR}/DEBIAN/control"
+Package: paraview
+Version: ${VERSION_PUBLISHED}-1
+Section: science
+Priority: optional
+Architecture: amd64
+Maintainer: M-Rick <m-rick@users.noreply.github.com>
+Description: Open-source scientific visualization and analysis application (official tarball extracted to /opt)
+EOF
+            find "${BUILD_DIR}" -type d -exec chmod 755 {} +
+            dpkg-deb --build "${BUILD_DIR}" "${DEB_FILE}" >/dev/null
+            rm -rf "${BUILD_DIR}"
+        fi
+    fi
+    URL="file://${DEB_FILE}"
+fi
+PRETTY_NAME="ParaView"
+WEBSITE="https://www.paraview.org"
+SUMMARY="Open-source, multi-platform scientific visualization and analysis tool by Kitware"

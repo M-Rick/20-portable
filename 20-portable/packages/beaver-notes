@@ -1,0 +1,53 @@
+DEFVER=1
+ARCHS_SUPPORTED="amd64 arm64"
+get_github_releases "Beaver-Notes/Beaver-Notes" "latest" --no-filter
+if [ "${ACTION}" != prettylist ]; then
+    case "${HOST_ARCH}" in
+        amd64) ARCH_REGEX="x86_64\.AppImage" ;;
+        arm64) ARCH_REGEX="aarch64\.AppImage" ;;
+    esac
+    APPIMAGE_URL=$(grep -E -m 1 "browser_download_url.*Beaver-Notes-.*-${ARCH_REGEX}\"" "${CACHE_FILE}" | cut -d '"' -f 4)
+    VERSION_PUBLISHED=$(echo "${APPIMAGE_URL}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)
+    DEB_FILE="/tmp/beaver-notes_${VERSION_PUBLISHED}-1_${HOST_ARCH}.deb"
+    if [ "${ACTION}" = install ] || [ "${ACTION}" = reinstall ] || [ "${ACTION}" = upgrade ]; then
+        if [ ! -f "${DEB_FILE}" ] || ! dpkg-deb -c "${DEB_FILE}" 2>/dev/null | grep -q "usr/share/applications/"; then
+            BUILD_DIR=$(mktemp -d)
+            WORK_DIR=$(mktemp -d)
+            mkdir -p "${BUILD_DIR}/DEBIAN" "${BUILD_DIR}/opt" "${BUILD_DIR}/usr/local/bin" "${BUILD_DIR}/usr/share/applications"
+            curl -fL "${APPIMAGE_URL}" -o "${WORK_DIR}/beaver-notes.appimage"
+            chmod 755 "${WORK_DIR}/beaver-notes.appimage"
+            (cd "${WORK_DIR}" && ./beaver-notes.appimage --appimage-extract >/dev/null)
+            mv "${WORK_DIR}/squashfs-root" "${BUILD_DIR}/opt/beaver-notes"
+            rm -rf "${WORK_DIR}"
+            ln -s /opt/beaver-notes/AppRun "${BUILD_DIR}/usr/local/bin/beaver-notes"
+            ICON_SRC=$(find "${BUILD_DIR}/opt/beaver-notes" -maxdepth 4 -iname "*beaver*.svg" | head -n 1)
+            [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
+            cat <<EOF > "${BUILD_DIR}/usr/share/applications/org.beavernotes.app.desktop"
+[Desktop Entry]
+Name=Beaver Notes
+GenericName=Note-taking
+Comment=Open-source, local-first workspace for notes, projects, and meetings
+Exec=/opt/beaver-notes/AppRun %U
+Icon=${ICON_PATH:-beaver-notes}
+Type=Application
+Categories=Office;
+EOF
+            cat <<EOF > "${BUILD_DIR}/DEBIAN/control"
+Package: beaver-notes
+Version: ${VERSION_PUBLISHED}-1
+Section: office
+Priority: optional
+Architecture: ${HOST_ARCH}
+Maintainer: M-Rick <m-rick@users.noreply.github.com>
+Description: Open-source, local-first workspace for notes, projects, and meetings (Official AppImage extracted to /opt)
+EOF
+            find "${BUILD_DIR}" -type d -exec chmod 755 {} +
+            dpkg-deb --build "${BUILD_DIR}" "${DEB_FILE}" >/dev/null
+            rm -rf "${BUILD_DIR}"
+        fi
+    fi
+    URL="file://${DEB_FILE}"
+fi
+PRETTY_NAME="Beaver Notes"
+WEBSITE="https://beavernotes.com"
+SUMMARY="Open-source, local-first workspace for notes, projects, and meetings (5.x AppImage repackaged)"

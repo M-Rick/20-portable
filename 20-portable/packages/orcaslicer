@@ -1,0 +1,53 @@
+DEFVER=1
+ARCHS_SUPPORTED="amd64 arm64"
+get_github_releases "SoftFever/OrcaSlicer" "latest" --no-filter
+if [ "${ACTION}" != prettylist ]; then
+    case "${HOST_ARCH}" in
+        amd64) APPIMAGE_REGEX="OrcaSlicer_Linux_AppImage_Ubuntu[0-9]+_V[0-9.]+\.AppImage" ;;
+        arm64) APPIMAGE_REGEX="OrcaSlicer_Linux_AppImage_Ubuntu[0-9]+_aarch64_V[0-9.]+\.AppImage" ;;
+    esac
+    APPIMAGE_URL=$(grep -E -m 1 "browser_download_url.*${APPIMAGE_REGEX}\"" "${CACHE_FILE}" | cut -d '"' -f 4)
+    VERSION_PUBLISHED=$(echo "${APPIMAGE_URL}" | grep -oP '\d+\.\d+\.\d+' | head -n 1)
+    DEB_FILE="/tmp/orcaslicer_${VERSION_PUBLISHED}-1_${HOST_ARCH}.deb"
+    if [ "${ACTION}" = install ] || [ "${ACTION}" = reinstall ] || [ "${ACTION}" = upgrade ]; then
+        if [ ! -f "${DEB_FILE}" ] || ! dpkg-deb -c "${DEB_FILE}" 2>/dev/null | grep -q "usr/share/applications/"; then
+            BUILD_DIR=$(mktemp -d)
+            WORK_DIR=$(mktemp -d)
+            mkdir -p "${BUILD_DIR}/DEBIAN" "${BUILD_DIR}/opt" "${BUILD_DIR}/usr/local/bin" "${BUILD_DIR}/usr/share/applications"
+            curl -fL "${APPIMAGE_URL}" -o "${WORK_DIR}/orcaslicer.appimage"
+            chmod 755 "${WORK_DIR}/orcaslicer.appimage"
+            (cd "${WORK_DIR}" && ./orcaslicer.appimage --appimage-extract >/dev/null)
+            mv "${WORK_DIR}/squashfs-root" "${BUILD_DIR}/opt/orcaslicer"
+            rm -rf "${WORK_DIR}"
+            ln -s /opt/orcaslicer/AppRun "${BUILD_DIR}/usr/local/bin/orcaslicer"
+            ICON_SRC=$(find "${BUILD_DIR}/opt/orcaslicer" -maxdepth 1 -name ".DirIcon" | head -n 1)
+            [ -n "${ICON_SRC}" ] && ICON_PATH="/opt${ICON_SRC#"${BUILD_DIR}/opt"}"
+            cat <<EOF > "${BUILD_DIR}/usr/share/applications/orcaslicer.desktop"
+[Desktop Entry]
+Name=OrcaSlicer
+Comment=G-code generator for 3D printers (Bambu, Prusa, Voron, etc.)
+Exec=/opt/orcaslicer/AppRun %F
+Icon=${ICON_PATH:-orcaslicer}
+Type=Application
+Categories=Graphics;3DGraphics;
+EOF
+            cat <<EOF > "${BUILD_DIR}/DEBIAN/control"
+Package: orcaslicer
+Version: ${VERSION_PUBLISHED}-1
+Section: graphics
+Priority: optional
+Architecture: ${HOST_ARCH}
+Maintainer: M-Rick <m-rick@users.noreply.github.com>
+Description: G-code generator for 3D printers (Bambu, Prusa, Voron, etc.) (Official AppImage extracted to /opt)
+EOF
+            find "${BUILD_DIR}" -type d -exec chmod 755 {} +
+            dpkg-deb --build "${BUILD_DIR}" "${DEB_FILE}" >/dev/null
+            rm -rf "${BUILD_DIR}"
+        fi
+    fi
+    URL="file://${DEB_FILE}"
+fi
+PRETTY_NAME="OrcaSlicer"
+WEBSITE="https://orcaslicer.com"
+SUMMARY="G-code generator for 3D printers (Bambu, Prusa, Voron, etc.)"
+
